@@ -26,12 +26,12 @@ export const PlatformLogo: React.FC<PlatformLogoProps> = ({
 
   const textDim =
     size === 'xs'
-      ? 'text-[11px]'
+      ? 'text-[10px]'
       : size === 'md'
       ? 'text-xs'
       : size === 'lg'
       ? 'text-sm'
-      : 'text-xs';
+      : 'text-[11px]';
 
   const renderSvgLogo = () => {
     const normalized = (platform || '').toLowerCase();

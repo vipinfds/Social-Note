@@ -16,6 +16,8 @@ import {
   Square,
   Check,
   Trash2,
+  Copy,
+  Share2,
 } from 'lucide-react';
 import { Post, Client, PostCategory, PostStatus, SubscriptionState } from '../types';
 import {
@@ -71,6 +73,17 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const [agendaSearchQuery, setAgendaSearchQuery] = useState<string>('');
   const [isAgendaSearchOpen, setIsAgendaSearchOpen] = useState<boolean>(false);
   const [selectedPostIds, setSelectedPostIds] = useState<string[]>([]);
+  const [copiedPostId, setCopiedPostId] = useState<string | null>(null);
+
+  const handleCopyCaption = (postId: string, captionText: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!captionText) return;
+    try {
+      navigator.clipboard.writeText(captionText);
+      setCopiedPostId(postId);
+      setTimeout(() => setCopiedPostId(null), 1800);
+    } catch {}
+  };
 
   useEffect(() => {
     const syncClock = () => {
@@ -530,7 +543,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   className="w-2 h-2 rounded-full shrink-0"
                   style={{ backgroundColor: CATEGORY_COLORS[cat].dot }}
                 />
-                <span className="text-xs font-semibold text-stone-600 dark:text-stone-300 tracking-wider">
+                <span className="text-[10px] font-semibold text-stone-600 dark:text-stone-300 tracking-wider">
                   {cat}
                 </span>
               </div>
@@ -552,7 +565,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     ? `Today’s Schedule • ${formatLongDate(activeScheduleDate)}`
                     : formatLongDate(activeScheduleDate)}
                 </h3>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-stone-400 tabular-nums block truncate">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400 tabular-nums block truncate">
                   {selectedDayPosts.length} approved post{selectedDayPosts.length === 1 ? '' : 's'}
                   {selectedClientObj ? ` • ${selectedClientObj.name}` : ''}
                 </span>
@@ -613,7 +626,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                             style={{ backgroundColor: catStyle.dot }}
                           />
                           <span
-                            className="font-bold text-[11px] uppercase tracking-wider shrink-0"
+                            className="font-bold text-[9px] uppercase tracking-wider shrink-0"
                             style={{ color: catStyle.text }}
                           >
                             {post.category}
@@ -1145,6 +1158,44 @@ export const HomeView: React.FC<HomeViewProps> = ({
                               >
                                 <ImagePlus className="w-3.5 h-3.5" />
                                 <span className="hidden md:inline">+ Media</span>
+                              </button>
+                            )}
+
+                            {/* 1-Tap Copy Caption Button with feedback */}
+                            {post.caption && (
+                              <button
+                                type="button"
+                                onClick={(e) => handleCopyCaption(post.id, post.caption, e)}
+                                className={`p-1.5 rounded-lg transition-colors cursor-pointer flex items-center gap-1 ${
+                                  copiedPostId === post.id
+                                    ? 'bg-emerald-500 text-white'
+                                    : 'text-stone-400 hover:text-[#C44D34] hover:bg-stone-100 dark:hover:bg-stone-800'
+                                }`}
+                                title="Copy caption"
+                              >
+                                {copiedPostId === post.id ? (
+                                  <Check className="w-3.5 h-3.5" />
+                                ) : (
+                                  <Copy className="w-3.5 h-3.5" />
+                                )}
+                              </button>
+                            )}
+
+                            {/* 1-Click WhatsApp Review Link for posts in review */}
+                            {normalizePostStatus(post.status) === 'In review' && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  const text = encodeURIComponent(
+                                    `Hi ${post.clientName}! Please review this post on SocialNote: "${post.title}"\n${window.location.origin}?client=${post.clientId}&tab=portal`
+                                  );
+                                  window.open(`https://wa.me/?text=${text}`, '_blank');
+                                }}
+                                className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors cursor-pointer"
+                                title="Send review link via WhatsApp"
+                              >
+                                <Share2 className="w-3.5 h-3.5" />
                               </button>
                             )}
                           </div>

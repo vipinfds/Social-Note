@@ -4,8 +4,9 @@ import path from 'path';
 import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
+  const repoName = process.env.GITHUB_REPOSITORY?.split('/')[1] || 'Social-Note';
   return {
-    base: process.env.GITHUB_ACTIONS ? '/PostNote/' : '/',
+    base: process.env.GITHUB_ACTIONS ? `/${repoName}/` : '/',
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: {

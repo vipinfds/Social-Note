@@ -26,6 +26,7 @@ import {
   Clock,
   Bell,
   ExternalLink,
+  Copy,
 } from 'lucide-react';
 import {
   Post,
@@ -95,6 +96,16 @@ const QUICK_CLIENT_COLORS = [
   '#E11D48',
   '#4F46E5',
 ];
+
+const PLATFORM_LIMITS: Record<Platform, { max: number; fold?: number }> = {
+  Twitter: { max: 280 },
+  Instagram: { max: 2200, fold: 125 },
+  LinkedIn: { max: 3000, fold: 210 },
+  TikTok: { max: 2200 },
+  Facebook: { max: 63206 },
+  YouTube: { max: 5000 },
+  Other: { max: 5000 },
+};
 
 function formatActivityTimestamp(iso: string): string {
   try {
@@ -318,6 +329,8 @@ export const PostFormView: React.FC<PostFormViewProps> = ({
   const [title, setTitle] = useState<string>(initialPost?.title || '');
   const [caption, setCaption] = useState<string>(initialPost?.caption || '');
   const [createdInSessionCount, setCreatedInSessionCount] = useState<number>(0);
+  const [duplicatePlatform, setDuplicatePlatform] = useState<PostPlatform>('LinkedIn');
+  const [duplicatedNotice, setDuplicatedNotice] = useState<string | null>(null);
 
   // Media attachments state
   const [attachedMedia, setAttachedMedia] = useState<MediaItem[]>(() => {
@@ -516,6 +529,34 @@ export const PostFormView: React.FC<PostFormViewProps> = ({
       setAttachedMedia([]);
       setCreatedInSessionCount((c) => c + 1);
     }
+  };
+
+  const handleDuplicateToPlatform = (targetPlat: PostPlatform) => {
+    if (!title.trim()) return;
+    const selectedClient = clients.find((c) => c.id === clientId);
+    const clientName = selectedClient
+      ? selectedClient.name
+      : initialPost?.clientName || 'Unknown';
+
+    onSave(
+      {
+        clientId,
+        clientName,
+        campaignId: campaignId || undefined,
+        title: title.trim(),
+        caption: caption.trim(),
+        date,
+        status: 'Planned',
+        category,
+        platform: targetPlat,
+        media: attachedMedia,
+        mediaUrl: attachedMedia[0]?.url || attachedMedia[0]?.thumbnailUrl,
+        mediaType: attachedMedia[0]?.type,
+      },
+      { keepOpen: true }
+    );
+    setDuplicatedNotice(targetPlat);
+    setTimeout(() => setDuplicatedNotice(null), 2200);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -1652,9 +1693,50 @@ export const PostFormView: React.FC<PostFormViewProps> = ({
 
               {/* CAPTION */}
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-1.5">
-                  CAPTION
-                </label>
+                <div className="flex items-center justify-between mb-1.5 flex-wrap gap-1">
+                  <div className="flex items-center gap-2">
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                      CAPTION
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const clientObj = clients.find((c) => c.id === clientId);
+                        const clientTag = clientObj?.name.replace(/[^a-zA-Z0-9]/g, '') || 'Brand';
+                        const tags = `\n\n#${clientTag} #${platform} #ContentCreation #SocialNote`;
+                        setCaption((prev) => (prev ? `${prev.trim()}${tags}` : tags.trim()));
+                      }}
+                      className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#C44D34]/10 text-[#C44D34] hover:bg-[#C44D34]/20 transition-colors cursor-pointer"
+                    >
+                      + #Insert Brand Tags
+                    </button>
+                  </div>
+
+                  {/* Platform Character Counter & Fold Warning */}
+                  {(() => {
+                    const limit = PLATFORM_LIMITS[platform] || { max: 2200 };
+                    const len = caption.length;
+                    const isOver = len > limit.max;
+                    return (
+                      <div className="flex items-center gap-2 text-[10px] font-semibold">
+                        {limit.fold && len > limit.fold && (
+                          <span className="text-amber-600 dark:text-amber-400">
+                            Hook fold: {limit.fold} chars
+                          </span>
+                        )}
+                        <span
+                          className={`px-1.5 py-0.5 rounded font-mono font-bold ${
+                            isOver
+                              ? 'bg-red-500 text-white'
+                              : 'bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300'
+                          }`}
+                        >
+                          {len} / {limit.max} for {platform}
+                        </span>
+                      </div>
+                    );
+                  })()}
+                </div>
                 <textarea
                   id="post-form-caption-textarea"
                   rows={4}
@@ -1910,6 +1992,57 @@ export const PostFormView: React.FC<PostFormViewProps> = ({
                     })}
                   </div>
                 )}
+              </div>
+
+              {/* Duplicate to Another Platform */}
+              <div
+                className={`p-3 rounded-xl border flex flex-wrap items-center justify-between gap-2 ${
+                  isDark
+                    ? 'bg-[#1D242C]/60 border-[#2A3440]'
+                    : 'bg-white border-[#E8E4DC]'
+                }`}
+              >
+                <div className="flex items-center gap-2 text-xs">
+                  <Copy className="w-3.5 h-3.5 text-[#C44D34] shrink-0" />
+                  <span className="font-semibold text-stone-700 dark:text-stone-200">
+                    Duplicate to:
+                  </span>
+                  <select
+                    aria-label="Select target platform to duplicate post"
+                    value={duplicatePlatform}
+                    onChange={(e) => setDuplicatePlatform(e.target.value as PostPlatform)}
+                    className={`px-2 py-1 rounded-lg border text-xs font-semibold cursor-pointer focus:outline-none ${
+                      isDark
+                        ? 'bg-[#151C24] border-[#2A3440] text-stone-200'
+                        : 'bg-stone-50 border-stone-200 text-stone-800'
+                    }`}
+                  >
+                    {(['Instagram', 'LinkedIn', 'Twitter', 'TikTok', 'Facebook', 'YouTube'] as PostPlatform[]).map((pl) => (
+                      <option key={pl} value={pl}>
+                        {pl}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={!title.trim()}
+                  onClick={() => handleDuplicateToPlatform(duplicatePlatform)}
+                  className="px-3 py-1.5 rounded-lg bg-[#C44D34]/10 hover:bg-[#C44D34]/20 text-[#C44D34] text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
+                >
+                  {duplicatedNotice ? (
+                    <>
+                      <Check className="w-3.5 h-3.5" />
+                      <span>Cloned to {duplicatedNotice}!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>Clone Post</span>
+                    </>
+                  )}
+                </button>
               </div>
 
               {/* Action Buttons: Create Single or Create Multiple Posts */}
